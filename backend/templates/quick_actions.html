@@ -1,0 +1,72 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Job Description Match Report</title>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            color: #333;
+            padding: 25px;
+        }
+
+        h1 { color: #4338ca; }
+
+        .section {
+            margin-top: 20px;
+            padding: 15px;
+            background: #f3f4f6;
+            border-radius: 8px;
+        }
+
+        li { margin-bottom: 8px; }
+    </style>
+</head>
+
+<body>
+
+    <h1>Job Description Match Report</h1>
+
+    <div class="section">
+        <h2>Keyword Match</h2>
+        <h3>{{ keyword_match }}%</h3>
+    </div>
+
+    <div class="section">
+        <h2>Job Description Analysis</h2>
+
+        {% if jd_analysis %}
+
+            {% for key, value in jd_analysis.items() %}
+                <p>
+                    <strong>{{ key | replace("_", " ") | title }}:</strong>
+                    {% if value is mapping or value is sequence and value is not string %}
+                        {{ value | join(", ") if value is sequence and value is not string else value }}
+                    {% else %}
+                        {{ value }}
+                    {% endif %}
+                </p>
+            {% endfor %}
+
+        {% else %}
+            <p>No job description comparison data available.</p>
+        {% endif %}
+
+    </div>
+
+    <div class="section">
+        <h2>Critical Issues</h2>
+
+        <ul>
+            {% for issue in critical_issues %}
+                <li>{{ issue }}</li>
+            {% else %}
+                <li>No critical issues found.</li>
+            {% endfor %}
+        </ul>
+    </div>
+
+</body>
+</html>

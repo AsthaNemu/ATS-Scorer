@@ -1,0 +1,458 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>ATS Skill Validation and Action Items</title>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            color: #333;
+            padding: 25px;
+            line-height: 1.6;
+        }
+
+        h1 {
+            color: #4338ca;
+            border-bottom: 2px solid #4338ca;
+            padding-bottom: 10px;
+        }
+
+        h2 {
+            margin-top: 25px;
+            color: #374151;
+            page-break-after: avoid;
+            break-after: avoid;
+        }
+
+        .section {
+            margin-top: 20px;
+            padding: 18px;
+            background: #f3f4f6;
+            border-radius: 8px;
+            page-break-inside: auto;
+            break-inside: auto;
+        }
+
+        .high { color: #dc2626; }
+        .medium { color: #d97706; }
+        .low { color: #16a34a; }
+
+        .skill-item,
+        .issue-item,
+        .improvement-item {
+            background: white;
+            padding: 12px;
+            margin-bottom: 12px;
+            border-left: 4px solid #4338ca;
+            border-radius: 5px;
+        }
+
+        .skill-item {
+            page-break-inside: avoid;
+            break-inside: avoid;
+        }
+
+        .issue-item,
+        .improvement-item {
+            page-break-inside: auto;
+            break-inside: auto;
+        }
+
+        .skill-name,
+        .issue-title,
+        .improvement-title {
+            font-weight: bold;
+            font-size: 16px;
+            color: #1f2937;
+        }
+
+        .issue-title,
+        .improvement-title {
+            page-break-after: avoid;
+            break-after: avoid;
+        }
+
+        .similarity {
+            color: #16a34a;
+            font-size: 13px;
+        }
+
+        .evidence-title {
+            font-weight: bold;
+            margin-top: 8px;
+        }
+
+        .metadata {
+            font-size: 13px;
+            color: #555;
+            margin-top: 5px;
+            page-break-after: avoid;
+            break-after: avoid;
+        }
+
+        .description {
+            margin: 8px 0;
+        }
+
+        .fix {
+            margin-top: 8px;
+        }
+
+        ul {
+            padding-left: 22px;
+        }
+
+        li {
+            margin-bottom: 8px;
+        }
+
+        .empty {
+            color: #6b7280;
+            font-style: italic;
+        }
+
+        pre {
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+            word-wrap: break-word;
+            max-width: 100%;
+            box-sizing: border-box;
+            font-size: 10px;
+            page-break-inside: auto;
+            break-inside: auto;
+        }
+    </style>
+</head>
+
+<body>
+
+    <h1>Skill Validation & Action Items</h1>
+
+    <!-- Skill Validation Overview -->
+
+    <div class="section">
+        <h2>Skill Validation Overview</h2>
+
+        <p><strong>Total Skills:</strong> {{ total_skills }}</p>
+        <p><strong>Validated Skills:</strong> {{ validated_count }}</p>
+        <p><strong>Validation Percentage:</strong> {{ validation_pct }}%</p>
+    </div>
+
+
+    <!-- Validated Skills -->
+
+    <div class="section">
+        <h2>Validated Skills</h2>
+
+        {% for skill in validated_skills %}
+            <div class="skill-item">
+
+                {% if skill is mapping %}
+
+                    <div class="skill-name">
+                        {{ skill.get("skill", "Unknown Skill") }}
+                    </div>
+
+                    <div class="similarity">
+                        Similarity:
+                        {{ (skill.get("similarity", 0) | float * 100) | round(2) }}%
+                    </div>
+
+                    {% if skill.get("evidence") %}
+                        <div class="evidence-title">Supporting Evidence:</div>
+
+                        <ul>
+                            {% for evidence in skill.get("evidence", []) %}
+                                <li>
+                                    {% if evidence is mapping %}
+                                        <strong>{{ evidence.get("name", "Unnamed Project") }}</strong>
+
+                                        {% if evidence.get("type") %}
+                                            ({{ evidence.get("type") }})
+                                        {% endif %}
+                                    {% else %}
+                                        {{ evidence }}
+                                    {% endif %}
+                                </li>
+                            {% endfor %}
+                        </ul>
+                    {% endif %}
+
+                {% else %}
+                    <div class="skill-name">{{ skill }}</div>
+                {% endif %}
+
+            </div>
+        {% else %}
+            <p class="empty">No validated skills available.</p>
+        {% endfor %}
+    </div>
+
+
+    <!-- Unvalidated Skills -->
+
+    <div class="section">
+        <h2>Unvalidated Skills</h2>
+
+        <ul>
+            {% for skill in unvalidated_skills %}
+                <li>
+                    {% if skill is mapping %}
+                        <strong>{{ skill.get("skill", "Unknown Skill") }}</strong>
+
+                        {% if skill.get("reason") %}
+                            <p>{{ skill.get("reason") }}</p>
+                        {% endif %}
+
+                        {% if skill.get("recommendation") %}
+                            <p>
+                                <strong>Recommendation:</strong>
+                                {{ skill.get("recommendation") }}
+                            </p>
+                        {% endif %}
+                    {% else %}
+                        {{ skill }}
+                    {% endif %}
+                </li>
+            {% else %}
+                <li class="empty">No unvalidated skills available.</li>
+            {% endfor %}
+        </ul>
+    </div>
+
+
+    <!-- High Priority Issues -->
+
+    <div class="section">
+        <h2 class="high">High Priority Issues</h2>
+
+        {% for issue in high_priority %}
+            <div class="issue-item">
+
+                <div class="issue-title">
+                    {{ issue.get("issue_title", issue.get("issue", "Issue")) }}
+                </div>
+
+                <div class="metadata">
+                    Severity: {{ issue.get("severity_level", "High") }}
+                    | ATS Impact: {{ issue.get("ats_impact", "Not specified") }}
+                </div>
+
+                {% if issue.get("explanation") %}
+                    <p class="description">
+                        <strong>Why this matters:</strong>
+                        {{ issue.get("explanation") }}
+                    </p>
+                {% endif %}
+
+                {% if issue.get("where_it_appears") %}
+                    <p>
+                        <strong>Where it appears:</strong>
+                        {{ issue.get("where_it_appears") }}
+                    </p>
+                {% endif %}
+
+                {% if issue.get("how_to_fix") %}
+                    <p class="fix">
+                        <strong>How to fix:</strong>
+                        {{ issue.get("how_to_fix") }}
+                    </p>
+                {% endif %}
+
+                {% if issue.get("action_items") %}
+                    <strong>Action Items:</strong>
+                    <ul>
+                        {% for action in issue.get("action_items", []) %}
+                            <li>{{ action }}</li>
+                        {% endfor %}
+                    </ul>
+                {% endif %}
+
+                {% if issue.get("example_improvement") %}
+                    <p><strong>Example Improvement:</strong></p>
+                    <pre>{{ issue.get("example_improvement") }}</pre>
+                {% endif %}
+
+            </div>
+        {% else %}
+            <p class="empty">No high-priority issues.</p>
+        {% endfor %}
+    </div>
+
+
+    <!-- Medium Priority Issues -->
+
+    <div class="section">
+        <h2 class="medium">Medium Priority Issues</h2>
+
+        {% for issue in medium_priority %}
+            <div class="issue-item">
+
+                <div class="issue-title">
+                    {{ issue.get("issue_title", issue.get("issue", "Issue")) }}
+                </div>
+
+                <div class="metadata">
+                    Severity: {{ issue.get("severity_level", "Moderate") }}
+                    | ATS Impact: {{ issue.get("ats_impact", "Not specified") }}
+                </div>
+
+                {% if issue.get("explanation") %}
+                    <p class="description">
+                        <strong>Why this matters:</strong>
+                        {{ issue.get("explanation") }}
+                    </p>
+                {% endif %}
+
+                {% if issue.get("where_it_appears") %}
+                    <p>
+                        <strong>Where it appears:</strong>
+                        {{ issue.get("where_it_appears") }}
+                    </p>
+                {% endif %}
+
+                {% if issue.get("how_to_fix") %}
+                    <p class="fix">
+                        <strong>How to fix:</strong>
+                        {{ issue.get("how_to_fix") }}
+                    </p>
+                {% endif %}
+
+                {% if issue.get("action_items") %}
+                    <strong>Action Items:</strong>
+                    <ul>
+                        {% for action in issue.get("action_items", []) %}
+                            <li>{{ action }}</li>
+                        {% endfor %}
+                    </ul>
+                {% endif %}
+
+                {% if issue.get("example_improvement") %}
+                    <p><strong>Example Improvement:</strong></p>
+                    <pre>{{ issue.get("example_improvement") }}</pre>
+                {% endif %}
+
+            </div>
+        {% else %}
+            <p class="empty">No medium-priority issues.</p>
+        {% endfor %}
+    </div>
+
+
+    <!-- Low Priority Issues -->
+
+    <div class="section">
+        <h2 class="low">Low Priority Issues</h2>
+
+        {% for issue in low_priority %}
+            <div class="issue-item">
+
+                <div class="issue-title">
+                    {{ issue.get("issue_title", issue.get("issue", "Issue")) }}
+                </div>
+
+                <div class="metadata">
+                    Severity: {{ issue.get("severity_level", "Low") }}
+                    | ATS Impact: {{ issue.get("ats_impact", "Not specified") }}
+                </div>
+
+                {% if issue.get("explanation") %}
+                    <p class="description">
+                        <strong>Why this matters:</strong>
+                        {{ issue.get("explanation") }}
+                    </p>
+                {% endif %}
+
+                {% if issue.get("where_it_appears") %}
+                    <p>
+                        <strong>Where it appears:</strong>
+                        {{ issue.get("where_it_appears") }}
+                    </p>
+                {% endif %}
+
+                {% if issue.get("how_to_fix") %}
+                    <p class="fix">
+                        <strong>How to fix:</strong>
+                        {{ issue.get("how_to_fix") }}
+                    </p>
+                {% endif %}
+
+                {% if issue.get("action_items") %}
+                    <strong>Action Items:</strong>
+                    <ul>
+                        {% for action in issue.get("action_items", []) %}
+                            <li>{{ action }}</li>
+                        {% endfor %}
+                    </ul>
+                {% endif %}
+
+                {% if issue.get("example_improvement") %}
+                    <p><strong>Example Improvement:</strong></p>
+                    <pre>{{ issue.get("example_improvement") }}</pre>
+                {% endif %}
+
+            </div>
+        {% else %}
+            <p class="empty">No low-priority issues.</p>
+        {% endfor %}
+    </div>
+
+
+    <!-- Priority Improvements -->
+
+    <div class="section">
+        <h2>Priority Improvements</h2>
+
+        {% for item in priority_improvements %}
+            <div class="improvement-item">
+
+                {% if item is mapping %}
+
+                    <div class="improvement-title">
+                        {{ item.get("issue", item.get("issue_title", "Improvement")) }}
+                    </div>
+
+                    <div class="metadata">
+                        Severity: {{ item.get("severity", item.get("severity_level", "Not specified")) }}
+                        | ATS Impact: {{ item.get("ats_impact", "Not specified") }}
+                    </div>
+
+                    {% if item.get("explanation") %}
+                        <p>
+                            <strong>Why this matters:</strong>
+                            {{ item.get("explanation") }}
+                        </p>
+                    {% endif %}
+
+                    {% if item.get("how_to_fix") %}
+                        <p>
+                            <strong>How to fix:</strong>
+                            {{ item.get("how_to_fix") }}
+                        </p>
+                    {% endif %}
+
+                    {% if item.get("action_items") %}
+                        <strong>Action Items:</strong>
+                        <ul>
+                            {% for action in item.get("action_items", []) %}
+                                <li>{{ action }}</li>
+                            {% endfor %}
+                        </ul>
+                    {% endif %}
+
+                {% else %}
+                    <p>{{ item }}</p>
+                {% endif %}
+
+            </div>
+        {% else %}
+            <p class="empty">No priority improvements available.</p>
+        {% endfor %}
+    </div>
+
+</body>
+</html>
