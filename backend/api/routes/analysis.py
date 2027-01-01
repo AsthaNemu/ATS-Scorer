@@ -1,9 +1,5 @@
-import logging
-
-from fastapi import APIRouter, Depends, HTTPException, Request
 
 import logging
-
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -15,6 +11,7 @@ from backend.database.supabase import (
     get_resume,
     download_resume_file,
     get_job_description,
+    save_job_description,
     save_analysis,
 )
 
@@ -50,6 +47,8 @@ class AnalysisRequest(BaseModel):
     job_description_id: Optional[str] = None
 
     job_description: Optional[str] = None
+    job_title: Optional[str] = None
+    company: Optional[str] = None
 
 
 # --------------------------------------------------
@@ -90,6 +89,20 @@ async def run_analysis(
                 status_code=400,
                 detail="Job description cannot be empty."
             )
+        
+        if raw_job_description:
+
+            if not data.job_title or not data.job_title.strip():
+                raise HTTPException(
+                    status_code=400,
+                    detail="Job title is required for a new job description."
+                )
+
+            if not data.company or not data.company.strip():
+                raise HTTPException(
+                    status_code=400,
+                    detail="Company name is required for a new job description."
+                )
 
 
         # STEP 3: Retrieve saved resume metadata
@@ -142,19 +155,21 @@ async def run_analysis(
             file_type=file_extension
         )
 
-        if not resume_text.strip():
+        if not resume_text or not resume_text.strip():
             raise HTTPException(
                 status_code=400,
                 detail="No readable text found in the resume."
             )
 
 
-        # STEP 7: Retrieve saved JD if an ID was provided
+        # STEP 7: Retrieve or save Job Description
 
-        job_description = raw_job_description
+        job_description = None
         job_description_id = None
 
         if data.job_description_id:
+
+            # Retrieve existing saved JD
 
             saved_jd = await get_job_description(
                 user_id=user_id,
@@ -177,6 +192,34 @@ async def run_analysis(
                 )
 
             job_description_id = data.job_description_id
+
+        elif raw_job_description:
+
+            # Save new JD
+
+            jd_data = {
+                "job_title": data.job_title.strip(),
+                "company": data.company.strip(),
+                "description": raw_job_description,
+                "requirements": [],
+                "required_skills": [],
+                "preferred_skills": [],
+                "keywords": []
+            }
+
+            job_description_id = await save_job_description(
+                user_id=user_id,
+                jd_data=jd_data,
+                access_token=access_token
+            )
+
+            if not job_description_id:
+                raise HTTPException(
+                    status_code=500,
+                    detail="Could not save the job description."
+                )
+
+            job_description = raw_job_description
 
 
         # STEP 8: Get NLP models from application state
@@ -230,6 +273,7 @@ async def run_analysis(
             "message": "Resume analysis completed successfully.",
             "analysis_id": analysis_id,
             "resume_id": data.resume_id,
+            "job_description_id": job_description_id,
             "filename": filename,
             "analysis": analysis_result
         }
