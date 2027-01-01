@@ -241,7 +241,7 @@ async def get_user_history(
                     "missing_keywords, created_at, resume_id, "
                     "job_description_id, "
                     "saved_resumes(filename), "
-                    "job_descriptions(job_title, company)"
+                    "job_descriptions(job_title, company, description, requirements, required_skills, preferred_skills)"
                 ),
                 "order": "created_at.desc"
             }

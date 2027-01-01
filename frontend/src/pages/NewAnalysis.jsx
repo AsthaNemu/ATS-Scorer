@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { api } from "../api.js";
-import { ErrorNote, formatDate, Loaded, ResumeUpload, useLoad } from "../ui.jsx";
+import { EMPTY_JOB, ErrorNote, formatDate, isJobComplete, Loaded, NewJobFields, ResumeUpload, useLoad } from "../ui.jsx";
 import { useAnalysis } from "../useAnalysis.jsx";
 
 const MODES = [
@@ -17,7 +17,7 @@ export default function NewAnalysis() {
   const [resumeId, setResumeId] = useState(params.get("resume") ?? "");
   const [chosenMode, setMode] = useState("");
   const [jobId, setJobId] = useState(params.get("job") ?? "");
-  const [text, setText] = useState("");
+  const [newJob, setNewJob] = useState(EMPTY_JOB);
 
   // Default to the newest resume and job until the user picks one.
   const pick = (list, id) => (list?.find((item) => item.id === id) ?? list?.[0])?.id ?? "";
@@ -26,11 +26,11 @@ export default function NewAnalysis() {
   const job = pick(jobs.data, jobId);
 
   const analysis = useAnalysis();
-  const ready = resume && (mode === "none" || (mode === "saved" ? job : text.trim()));
+  const ready = resume && (mode === "none" || (mode === "saved" ? job : isJobComplete(newJob)));
   const start = () => analysis.run({
     resume: resumes.data.find((r) => r.id === resume),
     jobId: mode === "saved" ? job : "",
-    jobText: mode === "paste" ? text : "",
+    newJob: mode === "paste" ? newJob : null,
   });
 
   if (analysis.thinking) return analysis.thinking;
@@ -81,12 +81,7 @@ export default function NewAnalysis() {
               )}
             </Loaded>
           )}
-          {mode === "paste" && (
-            <textarea
-              rows={12} value={text} onChange={(e) => setText(e.target.value)}
-              aria-label="Job description text" placeholder="Paste the full job posting"
-            />
-          )}
+          {mode === "paste" && <NewJobFields job={newJob} onChange={setNewJob} rows={10} />}
           {mode === "none" && (
             <p className="note">
               Keywords are worth 25 of the 100 points and can only be scored against a job,

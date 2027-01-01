@@ -18,13 +18,13 @@ export function useAnalysis() {
   const controller = useRef(null);
   useEffect(() => () => controller.current?.abort(), []);
 
-  const { run, busy, error } = useAction(async ({ resume, jobId, jobText }) => {
+  const { run, busy, error } = useAction(async ({ resume, jobId, newJob }) => {
     const { signal } = (controller.current = new AbortController());
     const body = { resume_id: resume.id };
     if (jobId) body.job_description_id = jobId;
-    else if (jobText) body.job_description = jobText;
+    else if (newJob) Object.assign(body, newJob);
     // `done` maps each finished step to what it found.
-    setRunning({ filename: resume.filename, hasJob: Boolean(jobId || jobText), done: {} });
+    setRunning({ filename: resume.filename, hasJob: Boolean(jobId || newJob), done: {} });
     try {
       let shownAt = Date.now();
       const result = await api.analyse(body, {

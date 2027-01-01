@@ -82,6 +82,25 @@ export function useAction(action) {
 export const ErrorNote = ({ children }) =>
   children ? <p className="note note-error" role="alert">{children}</p> : null;
 
+export const EMPTY_JOB = { job_title: "", company: "", job_description: "" };
+export const isJobComplete = (job) => Object.values(job).every((v) => v.trim());
+
+/** Fields for a job that isn't saved yet. Running the analysis saves it. */
+export function NewJobFields({ job, onChange, rows }) {
+  const set = (key) => (e) => onChange({ ...job, [key]: e.target.value });
+  return (
+    <div className="new-job">
+      <label>Job title<input maxLength={200} value={job.job_title} onChange={set("job_title")} /></label>
+      <label>Company<input maxLength={200} value={job.company} onChange={set("company")} /></label>
+      <label>
+        Description
+        <textarea rows={rows} value={job.job_description} onChange={set("job_description")} placeholder="Paste the full job posting" />
+      </label>
+      <small className="muted">This job is also saved to My Job Descriptions.</small>
+    </div>
+  );
+}
+
 export function Loaded({ state, children }) {
   if (state.error) {
     return (

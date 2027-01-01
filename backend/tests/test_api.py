@@ -215,6 +215,21 @@ def test_analysis_with_saved_job_description(client, alice):
     assert saved["analysis"]["analysis_result"]["ats_score"] == analysis["ats_score"]
 
 
+NEW_JOB = {"job_title": "Data Engineer", "company": "Acme", "job_description": SAMPLE_JD}
+
+
+def test_new_job_description_is_saved_with_the_analysis(client, alice):
+    jd_id = analyse(client, alice, **NEW_JOB).json()["job_description_id"]
+
+    jobs = client.get("/api/jd/list", headers=alice).json()["data"]
+    assert [(j["id"], j["job_title"]) for j in jobs] == [(jd_id, "Data Engineer")]
+    history = client.get("/api/history/list", headers=alice).json()["history"]
+    assert history[0]["job_title"] == "Data Engineer"
+
+    for field in ("job_title", "company"):
+        assert analyse(client, alice, **{**NEW_JOB, field: " "}).status_code == 400
+
+
 def stream(client, headers, **body):
     response = client.post("/api/analysis/run/stream", headers=headers, json=body)
     assert response.status_code == 200, response.text
@@ -224,7 +239,7 @@ def stream(client, headers, **body):
 def test_streamed_analysis_reports_each_step(client, alice):
     resume_id = upload(client, alice).json()["data"]["resume_id"]
 
-    *progress, last = stream(client, alice, resume_id=resume_id, job_description=SAMPLE_JD)
+    *progress, last = stream(client, alice, resume_id=resume_id, **NEW_JOB)
     assert [e["step"] for e in progress] == ["read", "parse", "evidence", "job", "score", "save"]
     assert last["type"] == "result"
     url = f"/api/history/{last['analysis_id']}"
@@ -292,7 +307,7 @@ def test_report_is_a_pdf(client, alice):
     except pdf_export.PDFUnavailableError:
         pytest.skip("Pango is not installed on this machine")
 
-    analysis_id = analyse(client, alice, job_description=SAMPLE_JD).json()["analysis_id"]
+    analysis_id = analyse(client, alice, **NEW_JOB).json()["analysis_id"]
     response = client.get(f"/api/history/{analysis_id}/report", headers=alice)
     assert response.status_code == 200
     assert response.content.startswith(b"%PDF-")

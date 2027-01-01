@@ -6,7 +6,10 @@ import {
 } from "lucide-react";
 import { api } from "../api.js";
 import { HeroArt, Robot } from "../art.jsx";
-import { CountUp, DeleteButton, ErrorNote, formatDay, Loaded, PARTS, rank, ResumeUpload, rerunLink, round, ScoreBadge, useAction, useLoad } from "../ui.jsx";
+import {
+  CountUp, DeleteButton, EMPTY_JOB, ErrorNote, formatDay, isJobComplete, Loaded, NewJobFields,
+  PARTS, rank, rerunLink, ResumeUpload, round, ScoreBadge, useAction, useLoad,
+} from "../ui.jsx";
 import { useAnalysis } from "../useAnalysis.jsx";
 
 async function loadDashboard() {
@@ -49,10 +52,10 @@ function Stats({ resumes, jobs, history }) {
 function QuickAnalysis({ resumes, jobs, reload, analysis }) {
   const [resumeId, setResumeId] = useState("");
   const [choice, setChoice] = useState(jobs[0]?.id ?? "");
-  const [text, setText] = useState("");
+  const [newJob, setNewJob] = useState(EMPTY_JOB);
   const resume = resumes.find((r) => r.id === resumeId) ?? resumes[0];
   const jobId = jobs.some((j) => j.id === choice) ? choice : "";
-  const ready = resume && (jobId || choice === "none" || (choice === "new" && text.trim()));
+  const ready = resume && (jobId || choice === "none" || (choice === "new" && isJobComplete(newJob)));
 
   return (
     <Card icon={Zap} title="Quick Analysis" className="quick">
@@ -77,15 +80,13 @@ function QuickAnalysis({ resumes, jobs, reload, analysis }) {
               <option value="none">No job description</option>
             </select>
           </label>
-          {choice === "new" && (
-            <textarea rows={4} autoFocus value={text} onChange={(e) => setText(e.target.value)} aria-label="New job description" placeholder="Paste the full job posting" />
-          )}
+          {choice === "new" && <NewJobFields job={newJob} onChange={setNewJob} rows={4} />}
         </div>
       </div>
       <ErrorNote>{analysis.error}</ErrorNote>
       <button
         className="button button-primary" disabled={!ready || analysis.busy}
-        onClick={() => analysis.run({ resume, jobId, jobText: choice === "new" ? text : "" })}
+        onClick={() => analysis.run({ resume, jobId, newJob: choice === "new" ? newJob : null })}
       >
         Analyze Resume <ArrowRight />
       </button>
