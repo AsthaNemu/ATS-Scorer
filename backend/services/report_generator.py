@@ -455,11 +455,11 @@ def generate_html_reports(
         ).render(**context),
 
         "jd_report": env.get_template(
-            "quick_actions.html"
+            "jd_comparison.html"
         ).render(**context),
 
         "recommendations": env.get_template(
-            "jd_comparison.html"
+            "recommendations.html"
         ).render(**context),
     }
 

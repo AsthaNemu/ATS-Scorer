@@ -9,6 +9,7 @@ from backend.core.config import (
     APP_DESCRIPTION,
     APP_TITLE,
     API_VERSION,
+    DEMO_MODE,
     SPACY_MODEL_PRIMARY,
     SPACY_MODEL_SECONDARY,
     SENTENCE_TRANSFORMER_MODEL
@@ -82,6 +83,11 @@ async def root():
     return {
         "message": "ATS Resume Analyzer API Running"
     }
+
+
+@app.get("/api/status")
+async def api_status():
+    return {"status": "ok", "demo_mode": DEMO_MODE}
 
 
 if __name__ == "__main__":

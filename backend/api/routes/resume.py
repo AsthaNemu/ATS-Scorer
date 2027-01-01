@@ -3,6 +3,7 @@ import logging
 from fastapi import APIRouter, File, HTTPException, UploadFile, Depends
 from fastapi.responses import StreamingResponse
 from io import BytesIO
+from urllib.parse import quote
 from backend.services.resume_parser import (
     extract_resume_content,
     FileValidationError,
@@ -178,7 +179,8 @@ async def download_saved_resume(
             BytesIO(file_data),
             media_type=content_type,
             headers={
-                "Content-Disposition": f'attachment; filename="{filename}"'
+                "Content-Disposition":
+                    f"attachment; filename*=UTF-8''{quote(filename)}"
             }
         )
 
@@ -204,11 +206,17 @@ async def delete_saved_resume(
     """
 
     try:
-        result = await delete_resume(
+        deleted = await delete_resume(
             user_id=current_user["user_id"],
             resume_id=resume_id,
             access_token=current_user["access_token"]
         )
+
+        if not deleted:
+            raise HTTPException(
+                status_code=404,
+                detail="Resume not found."
+            )
 
         return {
             "success": True,

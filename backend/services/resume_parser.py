@@ -1,12 +1,12 @@
 
 import io
+import zipfile
 from pathlib import Path
 from typing import Dict
 from urllib.parse import urlsplit
 
 import pdfplumber
 import PyPDF2
-import magic
 
 from docx import Document
 from docx.oxml.ns import qn
@@ -35,6 +35,28 @@ from backend.core.config import (
 
 class FileValidationError(Exception):
     pass
+
+
+# --------------------------------
+# Detect the real file type from its content
+# --------------------------------
+
+def detect_file_extension(file_data: bytes) -> str:
+    """Return ".pdf", ".docx" or "" based on the content of the file."""
+
+    # The PDF header may be preceded by a few junk bytes.
+    if b"%PDF-" in file_data[:1024]:
+        return ".pdf"
+
+    # A DOCX file is a ZIP archive containing word/document.xml.
+    try:
+        with zipfile.ZipFile(io.BytesIO(file_data)) as archive:
+            if "word/document.xml" in archive.namelist():
+                return ".docx"
+    except zipfile.BadZipFile:
+        pass
+
+    return ""
 
 
 # --------------------------------
@@ -77,44 +99,14 @@ async def validate_resume_file(
             "Only PDF and DOCX files are supported."
         )
 
-    # 4. Detect actual file type
+    # 4. Check that the content matches the extension
 
-    try:
-        mime_type = magic.from_buffer(
-            file_data,
-            mime=True
-        )
-
-    except Exception as e:
-
-        log_error(
-            f"Error determining file type: {e}"
-        )
-
-        raise FileValidationError(
-            "Unable to determine the uploaded file type."
-        )
-
-    # 5. Compare actual MIME type with expected extension
-
-    expected_mime_types = {
-        ".pdf": {
-            "application/pdf"
-        },
-        ".docx": {
-            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-            "application/zip",
-        },
-    }
-
-    if mime_type not in expected_mime_types.get(
-        file_extension, set()
-    ):
+    if detect_file_extension(file_data) != file_extension:
         raise FileValidationError(
             "The uploaded file content does not match its extension."
         )
 
-    # 6. Reset file pointer
+    # 5. Reset file pointer
 
     await file.seek(0)
 

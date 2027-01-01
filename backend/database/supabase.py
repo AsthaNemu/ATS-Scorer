@@ -13,6 +13,8 @@ from backend.core.config import (
     SUPABASE_PUBLISHABLE_KEY
 )
 
+from backend.core.http import SSL_CONTEXT
+
 logger = logging.getLogger("ats_resume_scorer")
 
 STORAGE_BUCKET = "resumes"
@@ -75,7 +77,7 @@ async def _supabase_request(
 
     try:
 
-        async with httpx.AsyncClient(timeout=30.0) as client:
+        async with httpx.AsyncClient(verify=SSL_CONTEXT, timeout=30.0) as client:
 
             response = await client.request(
                 method=method,
@@ -183,6 +185,7 @@ async def save_analysis(
 # --------------------------------------------------
 
 async def get_analysis(
+    user_id: str,
     analysis_id: str,
     access_token: str
 ) -> Optional[Dict]:
@@ -195,6 +198,7 @@ async def get_analysis(
             access_token=access_token,
             params={
                 "id": f"eq.{analysis_id}",
+                "user_id": f"eq.{user_id}",
                 "select": "*"
             }
         )
@@ -294,39 +298,18 @@ async def delete_analysis(
     access_token: str
 ) -> bool:
 
-    headers = _get_headers(access_token)
+    # Supabase returns the deleted rows, so an empty list means no match.
+    deleted_rows = await _supabase_request(
+        method="DELETE",
+        table="analyses",
+        access_token=access_token,
+        params={
+            "id": f"eq.{analysis_id}",
+            "user_id": f"eq.{user_id}"
+        }
+    )
 
-    if not headers:
-        raise ValueError("Supabase configuration is missing")
-
-    url = f"{SUPABASE_URL.rstrip('/')}/rest/v1/analyses"
-
-    try:
-
-        async with httpx.AsyncClient(timeout=30.0) as client:
-
-            response = await client.delete(
-                url=url,
-                headers=headers,
-                params={
-                    "id": f"eq.{analysis_id}",
-                    "user_id": f"eq.{user_id}"
-                }
-            )
-
-            response.raise_for_status()
-
-            return True
-
-    except httpx.HTTPStatusError as exc:
-
-        logger.error(f"Supabase HTTP error: {exc.response.text}")
-        raise
-
-    except httpx.RequestError as exc:
-
-        logger.error(f"Supabase connection error: {exc}")
-        raise
+    return bool(deleted_rows)
 
 
 # --------------------------------------------------
@@ -382,7 +365,7 @@ async def upload_resume_file(
 
     try:
 
-        async with httpx.AsyncClient(timeout=30.0) as client:
+        async with httpx.AsyncClient(verify=SSL_CONTEXT, timeout=30.0) as client:
 
             response = await client.post(
                 url=url,
@@ -538,7 +521,7 @@ async def download_resume_file(
     url = _get_storage_url(storage_path)
 
     try:
-        async with httpx.AsyncClient(timeout=30.0) as client:
+        async with httpx.AsyncClient(verify=SSL_CONTEXT, timeout=30.0) as client:
 
             response = await client.get(
                 url=url,
@@ -599,7 +582,7 @@ async def delete_resume(
     storage_url = _get_storage_url(storage_path)
 
     try:
-        async with httpx.AsyncClient(timeout=30.0) as client:
+        async with httpx.AsyncClient(verify=SSL_CONTEXT, timeout=30.0) as client:
 
             # 3. Delete original file from Storage
             response = await client.delete(
@@ -773,3 +756,26 @@ async def get_job_description(
         )
 
         raise
+
+
+# --------------------------------------------------
+# DELETE JOB DESCRIPTION
+# --------------------------------------------------
+
+async def delete_job_description(
+    user_id: str,
+    job_description_id: str,
+    access_token: str
+) -> bool:
+
+    deleted_rows = await _supabase_request(
+        method="DELETE",
+        table="job_descriptions",
+        access_token=access_token,
+        params={
+            "id": f"eq.{job_description_id}",
+            "user_id": f"eq.{user_id}"
+        }
+    )
+
+    return bool(deleted_rows)

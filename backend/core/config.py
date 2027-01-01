@@ -108,9 +108,20 @@ GROQ_MODEL = os.getenv(
 
 SUPABASE_URL = os.getenv("SUPABASE_URL", "")
 
-SUPABASE_PUBLISHABLE_KEY = os.getenv(
-    "SUPABASE_PUBLISHABLE_KEY",
-    ""
+# SUPABASE_KEY is the name older versions of the README used.
+SUPABASE_PUBLISHABLE_KEY = (
+    os.getenv("SUPABASE_PUBLISHABLE_KEY")
+    or os.getenv("SUPABASE_KEY", "")
 )
+
+
+# --------------------------------------------------
+# 9. Demo Mode
+# --------------------------------------------------
+
+# Set by backend/dev/run_demo.py, which replaces Supabase and Groq with
+# local stand-ins. Only used to label the UI.
+
+DEMO_MODE = os.getenv("DEMO_MODE") == "1"
 
 

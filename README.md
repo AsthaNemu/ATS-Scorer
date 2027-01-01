@@ -41,7 +41,7 @@ The long-term goal is to provide a complete platform with user authentication, r
 | PDF parsing | pdfplumber / PyPDF2 |
 | PDF generation | WeasyPrint |
 | Report templates | Jinja2 |
-| Frontend | Planned: HTML, CSS, JavaScript |
+| Frontend | React (Vite) |
 
 ## 4. System Architecture
 
@@ -102,6 +102,10 @@ ATS-Scorer/
 ├── .gitignore
 ├── README.md
 ├── requirements.txt
+├── .env.example
+├── pytest.ini
+├── frontend/              React app
+├── supabase/schema.sql    Tables, storage bucket and RLS policies
 │
 └── backend/
     │
@@ -120,12 +124,10 @@ ATS-Scorer/
     ├── core/
     │   ├── __init__.py
     │   ├── config.py
-    │   ├── exceptions.py
     │   └── security.py
     │
     ├── database/
     │   ├── __init__.py
-    │   ├── repository.py
     │   └── supabase.py
     │
     ├── models/
@@ -147,14 +149,13 @@ ATS-Scorer/
     │   ├── groq_parser.py
     │   ├── jd_matcher.py
     │   ├── pdf_export.py
-    │   ├── recommendation_engine.py
     │   ├── report_generator.py
     │   └── resume_parser.py
     │
     ├── templates/
     │   ├── action_items.html
     │   ├── jd_comparison.html
-    │   ├── quick_actions.html
+    │   ├── recommendations.html
     │   └── summary.html
     │
     ├── utils/
@@ -162,13 +163,8 @@ ATS-Scorer/
     │   ├── file_utils.py
     │   └── matching.py
     │
-    └── test files/
-        ├── test_full_analysis.py
-        ├── test_groq_parser.py
-        ├── test_jd_parser.py
-        ├── test_model_loader.py
-        ├── test_resume_analyzer.py
-        └── test_resume_parser.py
+    ├── dev/               Demo mode: local stand-ins for Supabase and Groq
+    └── tests/
 ```
 
 **Note:** The schemas directory currently has a nested structure. It should be reviewed during backend cleanup.
@@ -192,15 +188,13 @@ Responsible for receiving HTTP requests, validating inputs, invoking application
 Contains application-wide configuration and shared functionality.
 
 - `config.py`: Environment configuration, application settings, API keys, and model settings.
-- `exceptions.py`: Custom application exceptions.
 - `security.py`: Authentication and security utilities.
 
 ### C. Database — `backend/database/`
 
 Responsible for database communication.
 
-- `supabase.py`: Supabase client and connection management.
-- `repository.py`: Database operations and data access logic.
+- `supabase.py`: Supabase requests for analyses, resumes and job descriptions.
 
 ### D. Models — `backend/models/`
 
@@ -219,7 +213,6 @@ Responsible for database communication.
 | `ats_scoring.py` | Calculates ATS-related scores |
 | `jd_matcher.py` | Compares resume content with job descriptions |
 | `feedback_engine.py` | Generates resume feedback |
-| `recommendation_engine.py` | Produces improvement recommendations |
 | `report_generator.py` | Prepares report data and renders report templates |
 | `pdf_export.py` | Exports reports as PDF documents |
 
@@ -230,7 +223,7 @@ Jinja2 HTML templates used to generate analysis reports.
 - `summary.html`: Overall analysis summary.
 - `action_items.html`: Skill validation, issues, and improvement actions.
 - `jd_comparison.html`: Job description matching details.
-- `quick_actions.html`: Quick resume improvement suggestions.
+- `recommendations.html`: Resume improvement suggestions.
 
 ### H. Utilities — `backend/utils/`
 
@@ -299,33 +292,33 @@ The database design should support:
 
 The analysis repository should maintain user-specific access controls.
 
+`supabase/schema.sql` creates the tables, storage bucket and Row Level Security policies for a new project.
+
 **Important:** Developers must review the actual Supabase table definitions and Row Level Security (RLS) policies before making database changes.
 
 ## 10. Environment Configuration
 
-Create a `.env` file in the project root.
+Copy `.env.example` to `.env` in the project root and fill it in.
 
 Example configuration:
 
 ```env
 SUPABASE_URL=your_supabase_project_url
-SUPABASE_KEY=your_supabase_key
+SUPABASE_PUBLISHABLE_KEY=your_supabase_publishable_key
 GROQ_API_KEY=your_groq_api_key
-
-APP_TITLE=ATS RESUME ANALYZER API
-API_VERSION=1.0.0
 ```
 
 Additional configuration values should be added according to `backend/core/config.py`.
 
 Never commit real API keys, database credentials, or other secrets to GitHub.
 
-Use `.env.example` with placeholder values for other developers.
+Use the Supabase **publishable** key, never the secret (service role) key.
 
 ## 11. Installation and Setup
 
 ### Prerequisites
 
+- Node.js 20.19 or newer, for the frontend.
 - Python 3.10 or a compatible version supported by the project dependencies.
 - Git.
 - Supabase account and project.
@@ -355,11 +348,17 @@ Activate on Windows PowerShell:
 
 ```bash
 pip install -r requirements.txt
+python -m spacy download en_core_web_md
 ```
+
+PDF export also needs the Pango library. Everything else works without it.
+
+- Linux: see the packages listed in `requirements.txt`.
+- Windows: install [MSYS2](https://www.msys2.org/), run `pacman -S mingw-w64-ucrt-x86_64-pango` in its terminal, then set `WEASYPRINT_DLL_DIRECTORIES=C:\msys64\ucrt64\bin` in `.env`.
 
 ### Step 4: Configure environment variables
 
-Create `.env` in the project root and configure Supabase and Groq credentials.
+Copy `.env.example` to `.env` and add your Supabase and Groq credentials. For a new Supabase project, also run `supabase/schema.sql` in its SQL editor.
 
 ### Step 5: Run the backend
 
@@ -369,7 +368,29 @@ From the project root:
 uvicorn backend.main:app --reload
 ```
 
-### Step 6: Access API documentation
+### Step 6: Run the frontend
+
+In a second terminal:
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Open `http://localhost:5173`.
+
+### Demo mode (no accounts or keys)
+
+To try the app without Supabase or Groq, run this instead of step 5:
+
+```bash
+python -m backend.dev.run_demo
+```
+
+Choose "Use the demo account" on the sign-in page. Resumes are read by simple rules instead of the AI model. Accounts and resumes are kept in the `.ats-scorer-demo` folder in your home directory; delete that folder to start fresh.
+
+### Step 7: Access API documentation
 
 Once the server starts:
 
@@ -378,30 +399,13 @@ Once the server starts:
 
 ## 12. Testing
 
-The project currently contains tests for:
-
-- Full analysis workflow.
-- Groq parser.
-- Job description parser.
-- Model loading.
-- Resume analyzer.
-- Resume parser.
-
-Run the test suite from the project root:
+Run the tests from the project root:
 
 ```bash
 pytest
 ```
 
-Individual tests can be executed with:
-
-```bash
-pytest backend/test_resume_parser.py
-pytest backend/test_groq_parser.py
-pytest backend/test_resume_analyzer.py
-```
-
-Before deployment, tests should cover successful requests, invalid inputs, missing credentials, file validation, database failures, and edge cases.
+They run the real API against local stand-ins for Supabase, Groq and the embedding model, so they need no keys, network or models. They cover login checks on every route, uploads, saved job descriptions, analysis, history, and that users cannot reach each other's data. The PDF rendering test is skipped when Pango is not installed.
 
 ## 13. API Documentation
 
@@ -435,22 +439,22 @@ The following areas should be verified and finalized before declaring the backen
 - [ ] Review error handling and API response consistency.
 - [ ] Test all services and edge cases.
 - [ ] Verify PDF reports with different analysis results.
-- [ ] Add comprehensive API tests.
+- [x] Add comprehensive API tests.
 - [ ] Review security and performance.
 
 ### Frontend development
 
-- [ ] Design application layout and navigation.
-- [ ] Build registration and login pages.
-- [ ] Build dashboard.
-- [ ] Implement resume upload interface.
-- [ ] Build job description input interface.
-- [ ] Display ATS scores and analysis results.
-- [ ] Display skill validation and keyword gaps.
-- [ ] Display feedback and recommendations.
-- [ ] Implement PDF download.
-- [ ] Build analysis history.
-- [ ] Integrate frontend with FastAPI APIs.
+- [x] Design application layout and navigation.
+- [x] Build registration and login pages.
+- [x] Build dashboard.
+- [x] Implement resume upload interface.
+- [x] Build job description input interface.
+- [x] Display ATS scores and analysis results.
+- [x] Display skill validation and keyword gaps.
+- [x] Display feedback and recommendations.
+- [x] Implement PDF download.
+- [x] Build analysis history.
+- [x] Integrate frontend with FastAPI APIs.
 
 ### Final deployment
 

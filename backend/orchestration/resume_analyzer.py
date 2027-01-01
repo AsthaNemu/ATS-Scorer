@@ -1,9 +1,10 @@
 
+import asyncio
 import logging
 import spacy
 
 from sentence_transformers import SentenceTransformer
-from typing import Dict, List, Optional
+from typing import Callable, Dict, List, Optional
 
 from backend.schemas.schemas.schemas import IssueDetail
 
@@ -26,12 +27,24 @@ from backend.utils.file_utils import (
 
 logger = logging.getLogger("ats_resume_scorer")
 
+# Called with (step, detail) each time a step of the analysis finishes.
+ProgressCallback = Callable[[str, str], None]
+
+
+def ignore_progress(step: str, detail: str) -> None:
+    pass
+
+
+def _count(number: int, noun: str) -> str:
+    return f"{number} {noun}" if number == 1 else f"{number} {noun}s"
+
 
 async def analyze_full_resume(
     resume_text: str,
     nlp: spacy.Language,
     embedder: SentenceTransformer,
     job_description: Optional[str] = None,
+    on_progress: ProgressCallback = ignore_progress,
 ) -> Dict:
 
     # --------------------------------------------------
@@ -69,6 +82,13 @@ async def analyze_full_resume(
 
     experience = parsed_resume.get("experience", [])
 
+    on_progress(
+        "parse",
+        f"Found {_count(len(skills), 'skill')}, "
+        f"{_count(len(experience), 'job')} and "
+        f"{_count(len(projects), 'project')}"
+    )
+
     # Calculate total experience duration
     experience_months = sum(
         int(entry.get("duration_months", 0) or 0)
@@ -88,12 +108,21 @@ async def analyze_full_resume(
     # STEP 3: VALIDATE SKILLS USING PROJECT AND EXPERIENCE
     # --------------------------------------------------
 
-    skill_validation = validate_skills_with_projects(
+    # The embedding model blocks, so it runs in a thread to keep the
+    # server responsive and let progress updates through.
+    skill_validation = await asyncio.to_thread(
+        validate_skills_with_projects,
         skills=skills,
         projects=projects,
         experience_entries=experience,
         embedder=embedder,
         professional_summary=professional_summary,
+    )
+
+    on_progress(
+        "evidence",
+        f"{len(skill_validation.get('validated_skills', []))} of "
+        f"{_count(len(skills), 'skill')} backed up by a project or job"
     )
 
     # --------------------------------------------------
@@ -115,10 +144,18 @@ async def analyze_full_resume(
             )
         )
 
-        jd_comparison_result = compare_with_jd(
+        jd_comparison_result = await asyncio.to_thread(
+            compare_with_jd,
             resume_data=parsed_resume,
             jd_data=parsed_jd,
             embedder=embedder,
+        )
+
+        matched = len(jd_comparison_result.get("matched_keywords", []))
+        missing = len(jd_comparison_result.get("missing_keywords", []))
+        on_progress(
+            "job",
+            f"Matched {matched} of {_count(matched + missing, 'keyword')}"
         )
 
     # --------------------------------------------------
@@ -200,6 +237,12 @@ async def analyze_full_resume(
         strengths=strengths,
         critical_issues=critical_issues,
         detected_issues=detailed_feedback,
+    )
+
+    on_progress(
+        "score",
+        f"Scored the resume and found "
+        f"{_count(len(detailed_feedback), 'thing')} to fix"
     )
 
     # --------------------------------------------------

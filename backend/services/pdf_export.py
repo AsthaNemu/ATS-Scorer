@@ -1,17 +1,30 @@
 
-import os
-_DLL_DIRECTORY = os.add_dll_directory(
-    r"C:\Users\Dell\OneDrive\ucrt64\bin"
-)
 import logging
 from io import BytesIO
-
-from weasyprint import HTML, CSS
 
 from backend.services.report_generator import generate_html_reports
 
 
 logger = logging.getLogger("ats_resume_scorer")
+
+
+class PDFUnavailableError(RuntimeError):
+    """WeasyPrint's native libraries (Pango) are not installed."""
+
+
+def _load_weasyprint():
+    # Imported on first use so that a missing native library disables only the
+    # PDF export instead of stopping the whole API from starting. On Windows,
+    # WeasyPrint searches the folders in WEASYPRINT_DLL_DIRECTORIES.
+    try:
+        from weasyprint import HTML
+    except (ImportError, OSError) as exc:
+        raise PDFUnavailableError(
+            "PDF export is unavailable: WeasyPrint's native libraries "
+            "(Pango) are not installed on the server."
+        ) from exc
+
+    return HTML
 
 
 def generate_pdf_report(analysis_data: dict) -> bytes:
@@ -21,6 +34,8 @@ def generate_pdf_report(analysis_data: dict) -> bytes:
     Returns:
         bytes: Generated PDF file content.
     """
+
+    HTML = _load_weasyprint()
 
     try:
         # Generate the four HTML reports

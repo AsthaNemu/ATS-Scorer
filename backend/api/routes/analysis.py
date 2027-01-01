@@ -1,12 +1,12 @@
-import logging
-
-from fastapi import APIRouter, Depends, HTTPException, Request
-
+import asyncio
+import json
 import logging
 
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.encoders import jsonable_encoder
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from backend.core.security import get_current_user
@@ -19,7 +19,11 @@ from backend.database.supabase import (
 )
 
 from backend.services.resume_parser import extract_text
-from backend.orchestration.resume_analyzer import analyze_full_resume
+from backend.orchestration.resume_analyzer import (
+    ProgressCallback,
+    analyze_full_resume,
+    ignore_progress,
+)
 
 
 # --------------------------------------------------
@@ -62,6 +66,61 @@ async def run_analysis(
     request: Request,
     current_user: dict = Depends(get_current_user)
 ):
+    return await _perform_analysis(data, request, current_user)
+
+
+@router.post("/run/stream")
+async def run_analysis_with_progress(
+    data: AnalysisRequest,
+    request: Request,
+    current_user: dict = Depends(get_current_user)
+):
+    """
+    Same as /run, but streams one JSON object per line while it works:
+
+        {"type": "progress", "step": "...", "detail": "..."}
+        {"type": "result", ...}  or  {"type": "error", "detail": "..."}
+
+    Errors arrive in the stream because the 200 status is already sent.
+    """
+
+    events: asyncio.Queue = asyncio.Queue()
+
+    def on_progress(step: str, detail: str) -> None:
+        events.put_nowait(
+            {"type": "progress", "step": step, "detail": detail}
+        )
+
+    async def work():
+        try:
+            result = await _perform_analysis(
+                data, request, current_user, on_progress
+            )
+            events.put_nowait({"type": "result", **jsonable_encoder(result)})
+        except HTTPException as exc:
+            events.put_nowait({"type": "error", "detail": exc.detail})
+
+    async def stream():
+        task = asyncio.create_task(work())
+        try:
+            while True:
+                event = await events.get()
+                yield json.dumps(event) + "\n"
+                if event["type"] != "progress":
+                    break
+        finally:
+            # Stops the work if the client cancelled.
+            task.cancel()
+
+    return StreamingResponse(stream(), media_type="application/x-ndjson")
+
+
+async def _perform_analysis(
+    data: AnalysisRequest,
+    request: Request,
+    current_user: dict,
+    on_progress: ProgressCallback = ignore_progress
+) -> dict:
 
     try:
 
@@ -149,6 +208,9 @@ async def run_analysis(
             )
 
 
+        on_progress("read", f"Read {len(resume_text.split()):,} words")
+
+
         # STEP 7: Retrieve saved JD if an ID was provided
 
         job_description = raw_job_description
@@ -197,7 +259,8 @@ async def run_analysis(
             resume_text=resume_text,
             nlp=nlp,
             embedder=embedder,
-            job_description=job_description
+            job_description=job_description,
+            on_progress=on_progress
         )
 
 
@@ -217,6 +280,9 @@ async def run_analysis(
                 status_code=500,
                 detail="Analysis completed but could not be saved."
             )
+
+
+        on_progress("save", "Saved to your history")
 
 
         # STEP 11: Return response to frontend

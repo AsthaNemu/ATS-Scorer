@@ -7,7 +7,7 @@ from backend.core.security import get_current_user
 from io import BytesIO
 from fastapi.responses import StreamingResponse
 
-from backend.services.pdf_export import generate_pdf_report
+from backend.services.pdf_export import PDFUnavailableError, generate_pdf_report
 
 from backend.database.supabase import (
     get_user_history,
@@ -63,6 +63,7 @@ async def get_analysis_details(
         access_token = current_user["access_token"]
 
         analysis = await get_analysis(
+            user_id=current_user["user_id"],
             analysis_id=analysis_id,
             access_token=access_token
         )
@@ -139,6 +140,7 @@ async def download_analysis_report(
 
         # Retrieve saved analysis
         analysis = await get_analysis(
+            user_id=current_user["user_id"],
             analysis_id=analysis_id,
             access_token=access_token
         )
@@ -170,6 +172,10 @@ async def download_analysis_report(
                     f'attachment; filename="ATS_Report_{analysis_id}.pdf"'
             }
         )
+
+    except PDFUnavailableError as exc:
+        logger.error("%s Cause: %s", exc, exc.__cause__)
+        raise HTTPException(status_code=503, detail=str(exc))
 
     except HTTPException:
         raise

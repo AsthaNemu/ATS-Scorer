@@ -3,203 +3,69 @@
 <html>
 <head>
     <meta charset="UTF-8">
-    <title>Resume Improvement Recommendations</title>
+    <title>Job Description Match Report</title>
 
     <style>
         body {
             font-family: Arial, sans-serif;
             color: #333;
             padding: 25px;
-            line-height: 1.6;
         }
 
-        h1 {
-            color: #4338ca;
-            border-bottom: 2px solid #4338ca;
-            padding-bottom: 10px;
-        }
-
-        h2 {
-            color: #374151;
-            margin-top: 20px;
-        }
+        h1 { color: #4338ca; }
 
         .section {
             margin-top: 20px;
-            padding: 18px;
+            padding: 15px;
             background: #f3f4f6;
             border-radius: 8px;
         }
 
-        .recommendation {
-            background: white;
-            padding: 15px;
-            margin-bottom: 15px;
-            border-left: 4px solid #4338ca;
-            border-radius: 5px;
-        }
-
-        .recommendation-title {
-            font-size: 17px;
-            font-weight: bold;
-            color: #312e81;
-        }
-
-        .metadata {
-            font-size: 13px;
-            color: #6b7280;
-            margin: 6px 0 12px;
-        }
-
-        .fix {
-            background: #eef2ff;
-            padding: 10px;
-            border-radius: 5px;
-            margin-top: 10px;
-        }
-
-        li {
-            margin-bottom: 8px;
-        }
-
-        .empty {
-            color: #6b7280;
-            font-style: italic;
-        }
+        li { margin-bottom: 8px; }
     </style>
 </head>
 
 <body>
 
-    <h1>Resume Improvement Recommendations</h1>
-
-    <!-- Overall Assessment -->
+    <h1>Job Description Match Report</h1>
 
     <div class="section">
-        <h2>Overall Assessment</h2>
-
-        <p>
-            {{ overall_assessment or "No assessment available." }}
-        </p>
+        <h2>Keyword Match</h2>
+        <h3>{{ keyword_match }}%</h3>
     </div>
 
-
-    <!-- Resume Strengths -->
-
     <div class="section">
-        <h2>Resume Strengths</h2>
+        <h2>Job Description Analysis</h2>
 
-        <ul>
-            {% for strength in strengths %}
+        {% if jd_analysis %}
 
-                <li>
-                    {% if strength is mapping %}
-                        {{ strength.get("description", strength.get("strength", strength.get("title", "Strength"))) }}
+            {% for key, value in jd_analysis.items() %}
+                <p>
+                    <strong>{{ key | replace("_", " ") | title }}:</strong>
+                    {% if value is mapping or value is sequence and value is not string %}
+                        {{ value | join(", ") if value is sequence and value is not string else value }}
                     {% else %}
-                        {{ strength }}
+                        {{ value }}
                     {% endif %}
-                </li>
-
-            {% else %}
-                <li class="empty">No strengths available.</li>
+                </p>
             {% endfor %}
-        </ul>
+
+        {% else %}
+            <p>No job description comparison data available.</p>
+        {% endif %}
+
     </div>
 
-
-    <!-- Critical Issues -->
-
     <div class="section">
-        <h2>Critical Issues to Address</h2>
+        <h2>Critical Issues</h2>
 
         <ul>
             {% for issue in critical_issues %}
-
-                <li>
-                    {% if issue is mapping %}
-                        <strong>
-                            {{ issue.get("issue", issue.get("title", "Issue")) }}
-                        </strong>
-
-                        {% if issue.get("explanation") %}
-                            <p>{{ issue.get("explanation") }}</p>
-                        {% endif %}
-                    {% else %}
-                        {{ issue }}
-                    {% endif %}
-                </li>
-
+                <li>{{ issue }}</li>
             {% else %}
-                <li class="empty">No critical issues available.</li>
+                <li>No critical issues found.</li>
             {% endfor %}
         </ul>
-    </div>
-
-
-    <!-- Recommended Improvements -->
-
-    <div class="section">
-        <h2>Recommended Improvements</h2>
-
-        {% for item in priority_improvements %}
-
-            <div class="recommendation">
-
-                {% if item is mapping %}
-
-                    <div class="recommendation-title">
-                        {{ item.get("issue", item.get("title", "Recommended Improvement")) }}
-                    </div>
-
-                    <div class="metadata">
-                        Severity: {{ item.get("severity", "Not specified") }}
-                        |
-                        ATS Impact: {{ item.get("ats_impact", "Not specified") }}
-                    </div>
-
-                    {% if item.get("explanation") %}
-                        <p>
-                            <strong>Why this matters:</strong><br>
-                            {{ item.get("explanation") }}
-                        </p>
-                    {% endif %}
-
-                    {% if item.get("how_to_fix") %}
-                        <div class="fix">
-                            <strong>How to fix:</strong><br>
-                            {{ item.get("how_to_fix") }}
-                        </div>
-                    {% endif %}
-
-                    {% if item.get("action_items") %}
-                        <p><strong>Action Items:</strong></p>
-
-                        <ul>
-                            {% for action in item.get("action_items", []) %}
-                                <li>
-                                    {% if action is mapping %}
-                                        {{ action.get("description", action.get("action", "Action")) }}
-                                    {% else %}
-                                        {{ action }}
-                                    {% endif %}
-                                </li>
-                            {% endfor %}
-                        </ul>
-                    {% endif %}
-
-                {% else %}
-
-                    <p>{{ item }}</p>
-
-                {% endif %}
-
-            </div>
-
-        {% else %}
-
-            <p class="empty">No recommendations available.</p>
-
-        {% endfor %}
     </div>
 
 </body>

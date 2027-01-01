@@ -10,6 +10,8 @@ from backend.core.config import (
     SUPABASE_PUBLISHABLE_KEY
 )
 
+from backend.core.http import SSL_CONTEXT
+
 
 logger = logging.getLogger("ats_resume_scorer")
 
@@ -41,14 +43,15 @@ async def get_current_user(
 
     try:
 
-        async with httpx.AsyncClient(timeout=15.0) as client:
+        async with httpx.AsyncClient(verify=SSL_CONTEXT, timeout=15.0) as client:
 
             response = await client.get(
                 url=url,
                 headers=headers
             )
 
-            if response.status_code == 401:
+            # Supabase answers 403 when the token is malformed or expired.
+            if response.status_code in (401, 403):
                 raise HTTPException(
                     status_code=status.HTTP_401_UNAUTHORIZED,
                     detail="Invalid or expired access token.",
@@ -81,8 +84,8 @@ async def get_current_user(
         )
 
         raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Authentication failed."
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Authentication service is temporarily unavailable."
         )
 
     except httpx.RequestError as exc:
