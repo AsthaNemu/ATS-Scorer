@@ -1,0 +1,15 @@
+# Render Blueprint: in the Render dashboard, choose New > Blueprint.
+services:
+  - type: web
+    name: ats-scorer
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/status
+    envVars:
+      # Values are entered in the Render dashboard, never here.
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_PUBLISHABLE_KEY
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false

@@ -2,7 +2,7 @@ import re
 import spacy
 import numpy as np
 from typing import Any, Dict, List, Optional, Tuple
-from sentence_transformers import SentenceTransformer
+from backend.services.embedder import Embedder
 from backend.utils.file_utils import log_warning
 
 INDIAN_PIN_PATTERN = r'\b[1-9]\d{5}\b'
@@ -132,7 +132,7 @@ def detect_location_info(text:str, nlp:spacy.language)->Dict:
 def _calculate_semantic_similarity(
     skill: str,
     text: str,
-    embedder: SentenceTransformer
+    embedder: Embedder
 ) -> float:
 
     if (
@@ -155,16 +155,10 @@ def _calculate_semantic_similarity(
             return 0.0
 
         # Step 2: Generate skill embedding.
-        skill_embedding = embedder.encode(
-            skill,
-            convert_to_tensor=False
-        )
+        skill_embedding = embedder.encode(skill)
 
         # Step 3: Generate sentence embeddings.
-        sentence_embeddings = embedder.encode(
-            sentences,
-            convert_to_tensor=False
-        )
+        sentence_embeddings = embedder.encode(sentences)
 
         # Step 4: Calculate skill vector norm.
         skill_norm = np.linalg.norm(skill_embedding)
@@ -204,7 +198,7 @@ def _calculate_semantic_similarity(
 def _skill_matches(
     skill: str,
     text: str,
-    embedder: SentenceTransformer,
+    embedder: Embedder,
     threshold: float
 ) -> Tuple[bool, float]:
 
@@ -431,7 +425,7 @@ def validate_skills_with_projects(
     skills: List[str],
     projects: List[Dict],
     experience_entries: List[Dict],
-    embedder: SentenceTransformer,
+    embedder: Embedder,
     professional_summary: str = "",
     threshold: float = 0.6,
 ) -> Dict:

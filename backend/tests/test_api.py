@@ -296,3 +296,22 @@ def test_report_is_a_pdf(client, alice):
     response = client.get(f"/api/history/{analysis_id}/report", headers=alice)
     assert response.status_code == 200
     assert response.content.startswith(b"%PDF-")
+
+
+# ---------------- Serving the built frontend ----------------
+
+def test_frontend_is_served_without_hiding_the_api(client, tmp_path, monkeypatch):
+    site = tmp_path / "dist"
+    (site / "assets").mkdir(parents=True)
+    (site / "index.html").write_text("<title>site</title>")
+    (site / "assets" / "app.js").write_text("run()")
+    (tmp_path / "secret.txt").write_text("private")
+    monkeypatch.setattr("backend.main.FRONTEND_DIR", site)
+
+    assert "site" in client.get("/").text
+    assert "site" in client.get("/history").text
+    assert client.get("/assets/app.js").text == "run()"
+    assert client.get("/assets/missing.js").status_code == 404
+    assert client.get("/api/missing").status_code == 404
+    assert client.get("/api/status").json()["status"] == "ok"
+    assert "private" not in client.get("/%2e%2e/secret.txt").text

@@ -56,10 +56,11 @@ SUPPORTED_EXTENSIONS = {
 SPACY_MODEL_PRIMARY = "en_core_web_md"
 SPACY_MODEL_SECONDARY = "en_core_web_sm"
 
-SENTENCE_TRANSFORMER_MODEL = os.getenv(
-    "SENTENCE_TRANSFORMER_MODEL",
-    "all-MiniLM-L6-v2"
-)
+# Only named entities (places) are used. Skipping the rest saves memory.
+SPACY_UNUSED = ["tok2vec", "tagger", "parser", "attribute_ruler", "lemmatizer"]
+
+EMBEDDING_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
+EMBEDDING_MODEL_REVISION = "1110a243fdf4706b3f48f1d95db1a4f5529b4d41"
 
 
 # --------------------------------------------------

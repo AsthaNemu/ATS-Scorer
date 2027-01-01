@@ -34,7 +34,7 @@ The long-term goal is to provide a complete platform with user authentication, r
 | API communication | REST API |
 | AI/LLM integration | Groq API |
 | NLP | spaCy |
-| Semantic similarity | Sentence Transformers |
+| Semantic similarity | all-MiniLM-L6-v2 sentence model on ONNX Runtime |
 | Text matching | RapidFuzz |
 | Data validation | Pydantic |
 | HTTP requests | HTTPX |
@@ -396,6 +396,17 @@ Once the server starts:
 
 - Swagger UI: `http://127.0.0.1:8000/docs`
 - ReDoc: `http://127.0.0.1:8000/redoc`
+
+### Deploying to Render
+
+`render.yaml` and the `Dockerfile` deploy the API and the website as one free web service.
+
+1. In a Supabase project, run `supabase/schema.sql` in the SQL editor.
+2. In Render, choose **New > Blueprint**, connect this repository, and pick the branch.
+3. Provide `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` and `GROQ_API_KEY`. If Render does not ask for them, add them on the service's **Environment** page.
+4. In Supabase, set the Auth **Site URL** to the Render address so confirmation links open the live site.
+
+Free services sleep after 15 minutes without visitors and take a minute or more to wake up. Supabase's built-in email service only delivers to members of the Supabase organization, so public sign-ups need custom SMTP or email confirmation turned off.
 
 ## 12. Testing
 

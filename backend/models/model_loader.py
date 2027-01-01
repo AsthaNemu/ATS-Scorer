@@ -2,12 +2,12 @@
 import logging
 import spacy
 
-from sentence_transformers import SentenceTransformer
+from backend.services.embedder import Embedder
 
 from backend.core.config import (
     SPACY_MODEL_PRIMARY,
     SPACY_MODEL_SECONDARY,
-    SENTENCE_TRANSFORMER_MODEL,
+    SPACY_UNUSED,
 )
 
 logger = logging.getLogger("ats_resume_scorer")
@@ -21,7 +21,7 @@ def load_spacy_model():
 
     try:
         logger.info(f"Loading spaCy model: {SPACY_MODEL_PRIMARY}")
-        nlp = spacy.load(SPACY_MODEL_PRIMARY)
+        nlp = spacy.load(SPACY_MODEL_PRIMARY, exclude=SPACY_UNUSED)
         logger.info("Primary spaCy model loaded successfully.")
         return nlp
 
@@ -33,7 +33,7 @@ def load_spacy_model():
         )
 
         try:
-            nlp = spacy.load(SPACY_MODEL_SECONDARY)
+            nlp = spacy.load(SPACY_MODEL_SECONDARY, exclude=SPACY_UNUSED)
             logger.info("Secondary spaCy model loaded successfully.")
             return nlp
 
@@ -42,23 +42,20 @@ def load_spacy_model():
                 "Neither primary nor secondary spaCy model is installed."
             ) from exc
 # ==========================================
-# LOAD SENTENCE TRANSFORMER MODEL
+# LOAD EMBEDDING MODEL
 # ==========================================
 
-def load_sentence_transformer():
+def load_embedder():
 
     try:
         logger.info(
-            f"Loading SentenceTransformer: "
-            f"{SENTENCE_TRANSFORMER_MODEL}"
+            "Loading embedding model."
         )
 
-        embedder = SentenceTransformer(
-            SENTENCE_TRANSFORMER_MODEL
-        )
+        embedder = Embedder()
 
         logger.info(
-            "SentenceTransformer loaded successfully."
+            "Embedding model loaded successfully."
         )
 
         return embedder
@@ -66,11 +63,11 @@ def load_sentence_transformer():
     except Exception as exc:
 
         logger.exception(
-            "Failed to load SentenceTransformer model."
+            "Failed to load embedding model."
         )
 
         raise RuntimeError(
-            "Unable to load SentenceTransformer model."
+            "Unable to load embedding model."
         ) from exc
 
 
@@ -82,7 +79,7 @@ def load_all_models():
 
     nlp = load_spacy_model()
 
-    embedder = load_sentence_transformer()
+    embedder = load_embedder()
 
     return {
         "nlp": nlp,

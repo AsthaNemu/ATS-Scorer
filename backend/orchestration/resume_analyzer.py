@@ -3,7 +3,7 @@ import asyncio
 import logging
 import spacy
 
-from sentence_transformers import SentenceTransformer
+from backend.services.embedder import Embedder
 from typing import Callable, Dict, List, Optional
 
 from backend.schemas.schemas.schemas import IssueDetail
@@ -42,7 +42,7 @@ def _count(number: int, noun: str) -> str:
 async def analyze_full_resume(
     resume_text: str,
     nlp: spacy.Language,
-    embedder: SentenceTransformer,
+    embedder: Embedder,
     job_description: Optional[str] = None,
     on_progress: ProgressCallback = ignore_progress,
 ) -> Dict:

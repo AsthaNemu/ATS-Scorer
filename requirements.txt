@@ -19,7 +19,9 @@ python-dotenv>=1.0
 
 # ── Backend: NLP / ML ──
 spacy>=3.7,<4.0
-sentence-transformers>=2.5
+onnxruntime>=1.17            # runs the sentence embedding model
+tokenizers>=0.15,<1.0      # 1.0 removed methods the embedder uses
+huggingface-hub>=0.23        # downloads that model on first start
 numpy>=1.26
 rapidfuzz>=3.6
 

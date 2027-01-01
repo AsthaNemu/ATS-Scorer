@@ -5,7 +5,7 @@ from typing import List, Dict, Any, Optional, Tuple
 
 import numpy as np
 from rapidfuzz import fuzz
-from sentence_transformers import SentenceTransformer
+from backend.services.embedder import Embedder
 
 from backend.utils.matching import SKILL_ALIASES
 from backend.utils.file_utils import get_default_jd_comparison_results
@@ -142,7 +142,7 @@ def fuzzy_skill_match(
 def calculate_semantic_similarity(
     resume_text: str,
     jd_text: str,
-    embedder: SentenceTransformer
+    embedder: Embedder
 ) -> float:
 
     if not isinstance(resume_text, str) or not isinstance(jd_text, str):
@@ -154,9 +154,7 @@ def calculate_semantic_similarity(
     try:
 
         embeddings = embedder.encode(
-            [resume_text[:5000], jd_text[:5000]],
-            convert_to_numpy=True,
-            normalize_embeddings=True
+            [resume_text[:5000], jd_text[:5000]]
         )
 
         similarity = float(np.dot(embeddings[0], embeddings[1]))
@@ -366,7 +364,7 @@ def _deduplicate_keywords(keywords: List[str]) -> List[str]:
 def compare_with_jd(
     resume_data: Dict,
     jd_data: Dict,
-    embedder: SentenceTransformer
+    embedder: Embedder
 ) -> Dict[str, Any]:
 
     if not isinstance(resume_data, dict):
@@ -500,7 +498,7 @@ def compare_with_jd(
 def analyze_jd_match(
     resume_data: Dict,
     jd_data: Optional[Dict],
-    embedder: SentenceTransformer
+    embedder: Embedder
 ) -> Dict[str, Any]:
 
     if not jd_data:
